@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+*.parquet
+/peakmind-swe-verified-50/
+/audit-env/
+/independent-trust/
+.env
+.env.*

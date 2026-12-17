@@ -1,0 +1,45 @@
+Checksums matched for 375 files. Check the external archive hash separately.
+peakmind_dsh {
+  "input_tokens": 118824914,
+  "cached_tokens": 115848448,
+  "output_tokens": 1595979,
+  "missing": 0,
+  "calls": 1819,
+  "model_usd": 1.2567219999999997,
+  "seconds": 14158.570000000002,
+  "timeout": 1,
+  "solved": 28,
+  "total_tokens": 120420893,
+  "uncached_plus_output": 4572445,
+  "mean_s": 283.1714
+}
+deepseek_cli {
+  "input_tokens": 154022321,
+  "cached_tokens": 149635072,
+  "output_tokens": 6439038,
+  "missing": 11,
+  "calls": 2683,
+  "model_usd": 2.7064141999999998,
+  "seconds": 44801.463,
+  "timeout": 20,
+  "solved": 29,
+  "empty": 9,
+  "total_tokens": 160461359,
+  "uncached_plus_output": 10826287,
+  "mean_s": 896.02926
+}
+PeakMind solved before file-mode restoration 24 of 50
+Only Git mode headers changed for 13 regraded exports
+13 additional pre-correction receipt bundles passed local signature verification
+12 additional pre-correction logs rescored
+91 nonempty patch and test log pairs checked
+91 signed grading receipts passed local signature verification
+91 test logs rescored with swebench 4.1.0
+Reduction relative to the CLI
+total_tokens 25.0%
+input_tokens 22.9%
+output_tokens 75.2%
+uncached_plus_output 57.8%
+model_usd 53.6%
+mean_s 68.4%
+PASS
