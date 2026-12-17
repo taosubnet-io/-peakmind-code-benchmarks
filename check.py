@@ -10,8 +10,8 @@ import zipfile
 
 
 HERE = Path(__file__).resolve().parent
-STEM = 'peakmind-swe-verified-50'
-DIGEST = 'ba93ec7c01fe32018d37f28a21dd7ae6b2cde1cd8a2c8d96931768ac64d71d94'
+STEM = 'peakmind-v3-swe-verified-50'
+DIGEST = '11f3cb28a6825de265a2b413bc7b9c61c08af6dc0fa5ccced926baf6eff094c5'
 
 
 def main():
@@ -32,7 +32,7 @@ def main():
                     raise SystemExit('Invalid archive path')
             z.extractall(work)
         evidence = Path(work) / STEM
-        for name in ('measurements.csv', 'usage.csv', 'tasks.json', 'export_history.csv',
+        for name in ('measurements.csv', 'usage.csv', 'estimates.csv', 'tasks.json', 'export_history.csv',
                      'verify.py', 'METHOD.md'):
             source = evidence / ('README.md' if name == 'METHOD.md' else name)
             if (HERE / name).read_bytes() != source.read_bytes():

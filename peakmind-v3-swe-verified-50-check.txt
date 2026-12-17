@@ -1,0 +1,66 @@
+Checksums matched for 527 files. Check the external archive hash separately.
+peakmind_dsh_v3 {
+  "input_tokens": 53061304,
+  "cached_tokens": 51100928,
+  "output_tokens": 1002370,
+  "missing": 0,
+  "calls": 1119,
+  "model_usd": 0.6648069999999999,
+  "seconds": 8276.04,
+  "timeout": 1,
+  "solved": 28,
+  "total_tokens": 54063674,
+  "uncached_plus_output": 2962746,
+  "mean_s": 165.5208
+}
+deepseek_cli {
+  "input_tokens": 154022321,
+  "cached_tokens": 149635072,
+  "output_tokens": 6439038,
+  "missing": 11,
+  "calls": 2683,
+  "model_usd": 2.7064141999999998,
+  "seconds": 44801.463,
+  "timeout": 20,
+  "solved": 29,
+  "empty": 9,
+  "total_tokens": 160461359,
+  "uncached_plus_output": 10826287,
+  "mean_s": 896.02926
+}
+peakmind_dsh {
+  "input_tokens": 118824914,
+  "cached_tokens": 115848448,
+  "output_tokens": 1595979,
+  "missing": 0,
+  "calls": 1819,
+  "model_usd": 1.2567219999999997,
+  "seconds": 14158.570000000002,
+  "timeout": 1,
+  "solved": 28,
+  "total_tokens": 120420893,
+  "uncached_plus_output": 4572445,
+  "mean_s": 283.1714
+}
+Historical DSH solved before file-mode restoration 24 of 50
+Only Git mode headers changed for 13 regraded exports
+13 additional pre-correction receipt bundles passed local signature verification
+12 additional pre-correction logs rescored
+141 nonempty patch and test log pairs checked
+141 signed grading receipts passed local signature verification
+141 test logs rescored with swebench 4.1.0
+V3 median agent seconds 113.08
+V3 mean seconds including setup 184.9468
+V3 resolved including one timed-out patch 28
+V3 resolved without a timeout 27
+V3 mean time reduction vs previous DSH 41.5%
+Estimated only, stored rates at V3 token counts GPT-6.2 Sol 7.8504724576
+Estimated only, stored rates at V3 token counts Claude Opus 5.5 20.635774784
+V3 reduction relative to the CLI
+total_tokens 66.3%
+input_tokens 65.5%
+output_tokens 84.4%
+uncached_plus_output 72.6%
+model_usd 75.4%
+mean_s 81.5%
+PASS

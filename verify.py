@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-VARIANTS = ('peakmind_dsh', 'deepseek_cli')
+VARIANTS = ('peakmind_dsh_v3', 'deepseek_cli', 'peakmind_dsh')
 ARK = '4c6598d19c18719c5dfd4a7d335f674e5bfe1d8f800cea2cf270c10d103db2f1'
 
 
@@ -134,7 +134,7 @@ def main():
     for c in usage:
         calls[c['variant'], c['instance_id']].append(c)
     n = len(tasks)
-    assert n == config['n'] and len(rows) == 2*n
+    assert n == config['n'] == 50 and len(rows) == len(VARIANTS)*n
     assert set(calls) == {(v, iid) for iid in tasks for v in VARIANTS}
     results = {}
     verified = 0
@@ -213,7 +213,7 @@ def main():
         stats['mean_s'] = stats['seconds']/n
         results[v] = stats
         print(v, json.dumps(stats, indent=2))
-    print('PeakMind solved before file-mode restoration', initial, 'of', n)
+    print('Historical DSH solved before file-mode restoration', initial, 'of', n)
     print('Only Git mode headers changed for', len(history), 'regraded exports')
     if opts.receipts:
         print(len(history), 'additional pre-correction receipt bundles passed local signature verification')
@@ -224,8 +224,39 @@ def main():
         print(verified, 'signed grading receipts passed local signature verification')
     if specs:
         print(verified, 'test logs rescored with swebench 4.1.0')
-    print('Reduction relative to the CLI')
-    x, y = [results[v] for v in VARIANTS]
+    from decimal import Decimal
+    from statistics import median
+    v3, cli, prior = (results[v] for v in VARIANTS)
+    assert (v3['solved'], cli['solved'], prior['solved']) == (28, 29, 28)
+    assert v3['calls'] == 1119 and v3['missing'] == 0
+    assert (cli['calls'], cli['missing']) == (2683, 11)
+    assert (v3['timeout'], cli['timeout'], prior['timeout']) == (1, 20, 1)
+    assert abs(v3['mean_s'] - 165.5208) < 1e-6
+    assert abs(v3['model_usd'] - 0.664807) < 1e-6
+    assert verified == 141
+    current = [r for r in rows if r['variant'] == VARIANTS[0]]
+    times = [float(r['wall_s']) for r in current]
+    assert sum(t <= 180 for t in times) == 39
+    assert median(times) == 113.08
+    paused, = [r for r in current if r['timeout'] == 'True']
+    assert paused['instance_id'] == 'django__django-11138'
+    assert paused['resolved'] == 'True' and float(paused['wall_s']) >= 1500
+    print('V3 median agent seconds', median(times))
+    print('V3 mean seconds including setup', round(sum(float(r['wall_s']) + float(r['prepare_s']) for r in current) / n, 4))
+    print('V3 resolved including one timed-out patch', v3['solved'])
+    print('V3 resolved without a timeout', sum(r['resolved']=='True' and r['timeout']=='False' for r in current))
+    print('V3 mean time reduction vs previous DSH', f"{100 * (1 - v3['mean_s'] / prior['mean_s']):.1f}%")
+    estimates = csv_rows('estimates.csv')
+    assert [r['model'] for r in estimates] == ['GPT-6.2 Sol', 'Claude Opus 5.5']
+    counts = [v3['input_tokens'] - v3['cached_tokens'], v3['cached_tokens'], v3['output_tokens']]
+    for r in estimates:
+        assert [int(r[k]) for k in ('fresh_tokens', 'cache_reads', 'output_tokens')] == counts
+        rates = [Decimal(r[k + '_usd_per_million']) for k in ('fresh', 'cache_read', 'output')]
+        amount = sum(a * b for a,b in zip(counts, rates)) / Decimal(1_000_000)
+        assert amount == Decimal(r['estimated_usd'])
+        print('Estimated only, stored rates at V3 token counts', r['model'], amount)
+    print('V3 reduction relative to the CLI')
+    x, y = v3, cli
     for k in ('total_tokens','input_tokens','output_tokens','uncached_plus_output','model_usd','mean_s'):
         print(k, f"{100 * (1 - x[k]/y[k]):.1f}%")
     print('PASS')

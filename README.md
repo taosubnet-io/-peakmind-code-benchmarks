@@ -1,51 +1,54 @@
-# PeakMind Code benchmarks
+# PeakMind Code DSH V3
 
-## DeepSeek Harness integration vs. standalone DeepSeek CLI
+**2m 46s per task on average · 28/50 patches resolved · $0.66 in total model charges**
 
-We tested both configurations on the **same 50 selected SWE-bench Verified issues**, with one attempt per issue. Both used DeepSeek V4.1 Flash 1214 on High via Engy. This is a self-run experiment, separate from the official leaderboard.
+We ran PeakMind Code DSH V3 on the same 50 selected SWE-bench Verified issues as our earlier standalone DeepSeek CLI run. Both used **DeepSeek V4.1 Flash 1214 on High** via Engy. V3 used **84.4% fewer reported output tokens** and **81.5% less agent time**. The CLI solved one more task.
 
-| Full sample | PeakMind Code with DSH | DeepSeek CLI |
-| --- | ---: | ---: |
-| Tasks solved | 28/50 | 29/50 |
-| Mean agent runtime | 283.2 s | 896.0 s |
+| All 50 attempts | PeakMind Code DSH V3 | DeepSeek CLI |
+|---|---:|---:|
+| Average agent time per task | **2m 46s** (165.5 s) | 14m 56s (896.0 s) |
+| Resolved patches | **28/50** | 29/50 |
+| Total model cost | $0.664807 reported | ~$2.7064 estimated |
+| Reported output tokens | 1,002,370 | 6,439,038 |
+| Reported tokens including cache reads | 54,063,674 | 160,461,359 |
 | Reached the 25-minute limit | 1 | 20 |
-| Reported total tokens including cache | 120,420,893 | 160,461,359 |
-| Reported output tokens | 1,595,979 | 6,439,038 |
-| Model spend | $1.2567 reported | $2.7064 estimated |
 
-PeakMind used 25.0% fewer reported tokens overall and 75.2% fewer output tokens. Mean agent time was 68.4% lower, including timeouts. Only the CLI solved five tasks and only PeakMind solved four. Both solved 24 and neither solved 17. The comparison does not establish equivalent quality.
+V3 finished 39 attempts within three minutes. The median agent time was **1m 53s**. Including sandbox setup, the mean was **3m 05s**. The headline includes unsuccessful runs and timeouts and excludes setup and external grading. The two configurations solved 25 issues in common. V3 alone solved three, the CLI alone solved four, and neither solved 18.
 
-## Inspect the data
+**One V3 solve came from a timed-out run.** The saved patch for `django__django-11138` passed the external checks, including one regression and 73 preservation tests. V3 produced 27 resolved patches in runs that reached the normal completion step. The full 1,500 seconds count toward the average.
 
-- [All attempts](measurements.csv) and [per-request usage](usage.csv), including 11 missing usage reports out of 2,683 CLI requests.
-- [Selected tasks](tasks.json) and [patch export corrections](export_history.csv). We restored omitted Git mode headers on 13 PeakMind patches. The original score was 24/50. The corrected score was 28/50. Both versions are included in the evidence.
-- [Method and verification instructions](METHOD.md) cover the different tools and API protocols, sample selection, three roughly five-minute CLI pauses and limitations of this comparison.
-- [Verification script for inspection](verify.py), [local check output](peakmind-swe-verified-50-check.txt) and [signed grading evidence](peakmind-swe-verified-50.zip). The script requires the files in the unzipped evidence directory.
-- [Download the interactive HTML report](index.html) for offline viewing. It contains a copy of the evidence archive.
+[Results graphic](peakmind-v3-results.png) · [Interactive report for offline use](index.html) · [Per-task results](measurements.csv) · [API usage](usage.csv) · [Signed grading evidence](peakmind-v3-swe-verified-50.zip) · [Verification output](peakmind-v3-swe-verified-50-check.txt)
 
-## Run the checks
+## What would the same token counts cost?
 
-Use Python 3.10 or later in an isolated environment. The default check needs no network, third-party packages, Docker or API keys. Review [check.py](check.py) and [verify.py](verify.py) before running them.
+| Model and gateway | USD for 50 tasks | Basis |
+|---|---:|---|
+| DeepSeek V4.1 Flash 1214 · Engy | **$0.66** | Reported charges for 1,119 V3 calls |
+| GPT-6.2 Sol · SayGM | **~$7.85** | Estimate using V3 token counts |
+| Claude Opus 5.5 · SayGM | **~$20.64** | Estimate using V3 token counts |
 
-```sh
+**GPT and Claude were not tested.** The [pricing calculations](estimates.csv) hold V3 usage fixed at 1,960,376 fresh input tokens, 51,100,928 cache-read tokens and 1,002,370 output tokens. They use stored SayGM gateway rates, including a 1.25× cache-write rate for fresh Opus input. Actual usage and prices may differ. All figures exclude sandbox and grading fees. The CLI estimate omits 11 of 2,683 requests that lacked final usage records.
+
+## Previous PeakMind run
+
+The [earlier DSH baseline](https://github.com/taosubnet-io/-peakmind-code-benchmarks/tree/af0ad5208ef87c23c39bfe6c6be7cdb58d9309e9) averaged **4m 43s** and resolved 28/50. V3 reduced mean time by **41.5%** relative to that baseline. It ran faster on 46 tasks, gained three solves and lost three. The new CSV files identify the current run as `peakmind_dsh_v3`, the CLI as `deepseek_cli` and the historical baseline as `peakmind_dsh`.
+
+We used these tasks during development and ran the configurations at different times. This self-run sample is too small to establish equal quality on new tasks. It is separate from the official leaderboard. See [method, selection and limitations](METHOD.md), [task list](tasks.json) and [historical export corrections](export_history.csv).
+
+## Verify the evidence
+
+Read [check.py](check.py) and [verify.py](verify.py) before running them in an isolated environment. The basic check needs only Python 3.10+ and runs offline. It checks hashes and arithmetic without executing any prediction.
+
+~~~sh
 python3 -I check.py
-```
+~~~
 
-This checks the pinned archive digest, compares the standalone data files with the archive, verifies file hashes and recalculates the reported results. It does not execute candidate patches or verify cryptographic signatures by default.
+For signature verification, install Cathedral’s `ctcli` independently. For rescoring, install SWE-bench 4.1.0 and obtain the pinned dataset following [METHOD.md](METHOD.md). The options can be combined.
 
-For signature verification, install Cathedral’s `ctcli` independently and run `python3 -I check.py --receipts`. To rescore the archived test logs using the official parser, follow the environment and dataset steps in [METHOD.md](METHOD.md) and run `python3 -I check.py --swebench ../verified.parquet`. Both options can be combined.
+~~~sh
+python3 -I check.py --receipts --swebench ../verified.parquet
+~~~
 
-## Check the archive separately
+The archive includes signed grading records for **50 V3 patches**, 41 CLI patches and 50 historical DSH patches. Nine CLI attempts had no patch and count as failures. There are also 13 original grading records from before the historical export correction. The signatures cover the grading inputs and outputs. Runtime, usage, model attribution, selection and pricing are self-reported.
 
-The archive SHA-256 is `ba93ec7c01fe32018d37f28a21dd7ae6b2cde1cd8a2c8d96931768ac64d71d94`. Compare it with a separately shared digest when available. Inspect the verifier and use an isolated environment.
-
-```sh
-sha256sum --check peakmind-swe-verified-50.sha256
-unzip peakmind-swe-verified-50.zip
-cd peakmind-swe-verified-50
-python3 -I verify.py
-```
-
-The default command checks file digests, patch changes and arithmetic. The optional signature and SWE-bench rescoring commands in [METHOD.md](METHOD.md) check the 91 nonempty submissions, as well as 13 original exports. Nine CLI attempts produced no patch and count as failures.
-
-The receipts cover grading events and outputs. Token usage, agent time, pricing, authorship and selection are self-reported. Independent reviewers can regrade the supplied predictions on isolated machines. See the upstream licenses inside the archive before redistributing any material.
+The [V3 archive checksum](peakmind-v3-swe-verified-50.sha256) is `11f3cb28a6825de265a2b413bc7b9c61c08af6dc0fa5ccced926baf6eff094c5`. Compare it with an independently shared copy when available. Upstream license files are in the archive.
