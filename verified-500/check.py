@@ -27,6 +27,25 @@ def need(true, what):
         sys.exit("NOT RIGHT: " + what)
 
 
+class Evidence:
+    """The logs and signed records of one program, 50 tasks to a file."""
+    def __init__(self, program):
+        files = [HERE / "evidence-known.zip"] if program == "known" else sorted((HERE / "evidence").glob(f"{program}-*.zip"))
+        self.zips = [zipfile.ZipFile(f) for f in files]
+        self.where = {name: z for z in self.zips for name in z.namelist()}
+
+    def read(self, name):
+        need(name in self.where, f"{name}: no evidence")
+        return self.where[name].read(name)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        for z in self.zips:
+            z.close()
+
+
 def record(z, task, image, commands, patch, script):
     """The signed events of one grading: exactly this image, these files and commands, and what came out is the log."""
     read = lambda name: z.read(f"{task}/{name}")
@@ -91,7 +110,7 @@ def main():
                 for line in (HERE / "predictions" / f"{program}.jsonl").read_text().splitlines():
                     row = json.loads(line)
                     patches[row["instance_id"]] = row["model_patch"].encode("utf-8", "surrogateescape")
-            with zipfile.ZipFile(HERE / f"evidence-{program}.zip") as z:
+            with Evidence(program) as z:
                 for r in rows:
                     task = r["task"]
                     if program != "known":

@@ -4,11 +4,14 @@ PeakMind Code, Claude Code and DeepSeek Harness on all 500 tasks of SWE-bench Ve
 
 **State: running since 26 December 2026, 05:00 UTC.** The rules, the program and the task order were public before the first run, so that nobody can say afterwards that we chose what suits us. The results will stand here, whatever they are.
 
+Interim results come about every 50 tasks: [tables.md](tables.md) counts the tasks that all three have finished so far, in the fixed order of [tasks.json](tasks.json). They still move, and only the table over all 500 tasks is the result.
+
 **The known solutions** of all 500 tasks were graded in the same way before the first run. In our rooms 493 of them pass. [gradable.json](gradable.json) names the other seven, `evidence-known.zip` holds the logs and Cathedral's signed records.
 
 - [RULES.md](RULES.md): what is compared, what counts, what we will say and what not
 - [protocol.json](protocol.json): versions, limits and hashes
 - [tasks.json](tasks.json): the 500 tasks in the order they are run
+- `evidence/`: every grading's log and signed record, once results stand here
 - [run/](run): the program that lets the three run and grades their patches
 - [check.py](check.py): checks the results without executing any patch
 

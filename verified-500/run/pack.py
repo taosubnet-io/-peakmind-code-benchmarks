@@ -12,6 +12,7 @@ from pathlib import Path
 from score import PROGRAMS
 
 HERE = Path(__file__).resolve().parent
+PART = 50
 
 
 def member(z, name, data):
@@ -20,10 +21,17 @@ def member(z, name, data):
     z.writestr(info, data, compresslevel=9)
 
 
+def evidence(file, places):
+    with zipfile.ZipFile(file, "w") as z:
+        for place in places:
+            for path in sorted(place.glob("*.gz")):
+                member(z, f"{place.name}/{path.name[:-3]}", gzip.decompress(path.read_bytes()))
+
+
 def main():
     folder, target = Path(sys.argv[1]), Path(sys.argv[2])
     target.mkdir(parents=True, exist_ok=True)
-    for part in ("run", "predictions"):
+    for part in ("run", "predictions", "evidence"):
         shutil.rmtree(target / part, ignore_errors=True)
     shutil.copytree(HERE, target / "run", ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("README.md", "RULES.md", "check.py", "protocol.json"):
@@ -41,14 +49,17 @@ def main():
             for path in sorted((folder / "runs").glob("*/*/repeats.jsonl")):
                 for line in path.read_text().splitlines():
                     w.writerow((path.parent.parent.name, path.parent.name, json.loads(line)["at"], json.loads(line)["why"]))
-    for program in ("known", *PROGRAMS):
-        graded = sorted(p for p in (folder / "grades" / program).glob("*/state.json"))
-        if not graded:
-            continue
-        with zipfile.ZipFile(target / f"evidence-{program}.zip", "w") as z:
-            for state in graded:
-                for path in sorted(state.parent.glob("*.gz")):
-                    member(z, f"{state.parent.name}/{path.name[:-3]}", gzip.decompress(path.read_bytes()))
+    grades, order = folder / "grades", [t["instance_id"] for t in json.loads((folder / "tasks.json").read_text())]
+    if (grades / "known").exists():
+        evidence(target / "evidence-known.zip", sorted(p.parent for p in (grades / "known").glob("*/state.json")))
+    if (folder / "results.csv").exists():                            # 50 tasks to a file: what is complete does not change again
+        done = {row["task"] for row in csv.DictReader((folder / "results.csv").read_text().splitlines())}
+        (target / "evidence").mkdir(exist_ok=True)
+        for program in PROGRAMS:
+            for start in range(0, len(order), PART):
+                places = [grades / program / t for t in order[start:start + PART] if t in done]
+                if places:
+                    evidence(target / "evidence" / f"{program}-{start // PART + 1:02}.zip", places)
     files = sorted(p for p in target.rglob("*") if p.is_file() and p.name != "SHA256SUMS" and "__pycache__" not in p.parts)
     (target / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(target).as_posix()}\n" for p in files))
     print(len(files), "files,", round(sum(p.stat().st_size for p in files) / 1e6, 1), "MB")
