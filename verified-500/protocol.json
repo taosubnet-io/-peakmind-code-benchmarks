@@ -1,0 +1,75 @@
+{
+ "written": "2026-12-26, before the first run",
+ "benchmark": {
+  "name": "SWE-bench Verified",
+  "tasks": 500,
+  "order": "random.Random(500), tasks.json",
+  "dataset": "princeton-nlp/SWE-bench_Verified, test split, parquet",
+  "dataset_sha256": "a45b1fe4e2f0c8390b2b2938ac83e92ed5979000856808f3679c07812e9e6dcd",
+  "evaluation": "swebench==4.1.0"
+ },
+ "model": {
+  "name": "deepseek-v4.1-flash-1214",
+  "thinking": "high",
+  "service": "Engy, https://api.engy.ai",
+  "usd_per_million": {
+   "input": 0.06,
+   "cached_input": 0.006,
+   "output": 0.24
+  }
+ },
+ "programs": {
+  "peakmind": {
+   "name": "PeakMind Code",
+   "commit": "191be1e50",
+   "code": "private",
+   "sha256_of_git_archive": "4dd72343e1a420b03551be6a465e8aecc466137e7a00f86d164752b2ed2b6eaf",
+   "how": "git archive --format=tar 191be1e50 bot | sha256sum",
+   "off": [
+    "Claude Sonnet as second model",
+    "web search",
+    "internet"
+   ]
+  },
+  "claude": {
+   "name": "Claude Code",
+   "package": "@anthropic-ai/claude-code@2.1.358",
+   "node": "v24.22.3",
+   "off": [
+    "WebSearch",
+    "WebFetch",
+    "internet"
+   ]
+  },
+  "dsh": {
+   "name": "DeepSeek Harness",
+   "package": "@deepseek-ai/dsh@0.3.0-rc.4",
+   "node": "v24.22.3",
+   "off": [
+    "internet"
+   ]
+  }
+ },
+ "room": {
+  "provider": "Cathedral, https://cathedral.computer",
+  "template": "sealed-8x16",
+  "cpus": 8,
+  "memory_gib": 16,
+  "image": "docker.io/swebench/sweb.eval.x86_64.<task>:latest"
+ },
+ "limits": {
+  "seconds_per_task": 3600,
+  "runs_per_task": 1,
+  "repeats_for_broken_rooms_or_service": 3,
+  "tasks_at_once": 12,
+  "history_commits": 10
+ },
+ "decision": {
+  "main": "resolved out of 500",
+  "test": "exact two-sided McNemar per pair",
+  "better_below": 0.025,
+  "and_ahead_on": "the 315 tasks not run before",
+  "at_most_5_points_behind": "95 % interval of the lead above -5 points",
+  "faster_or_cheaper": "95 % interval of the ratio of means below 1"
+ }
+}

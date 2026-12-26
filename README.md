@@ -19,6 +19,10 @@ V3 finished 39 attempts within three minutes. The median agent time was **1m 53s
 
 [Results graphic](peakmind-v3-results.png) · [Interactive report for offline use](index.html) · [Per-task results](measurements.csv) · [API usage](usage.csv) · [Signed grading evidence](peakmind-v3-swe-verified-50.zip) · [Verification output](peakmind-v3-swe-verified-50-check.txt)
 
+## Announced: all 500 tasks
+
+Next we let PeakMind Code, Claude Code and DeepSeek Harness solve **all 500 tasks of SWE-bench Verified**, with the same model, at the same time and under the same rules. The rules, the program and the task order are public before the first run: [verified-500](verified-500/README.md). The results will be published there, whatever they are.
+
 ## What would the same token counts cost?
 
 | Model and gateway | USD for 50 tasks | Basis |
