@@ -2,50 +2,50 @@
 
 | Program | Resolved | Share |
 |---|---:|---:|
-| PeakMind Code | 197 of 249 | 79.1 % |
-| Claude Code | 199 of 249 | 79.9 % |
-| DeepSeek Harness | 201 of 249 | 80.7 % |
+| PeakMind Code | 238 of 299 | 79.6 % |
+| Claude Code | 241 of 299 | 80.6 % |
+| DeepSeek Harness | 245 of 299 | 81.9 % |
 
 | Pair | only the first | only the second | chance of such a gap by luck | lead in points (95 % interval) |
 |---|---:|---:|---:|---:|
-| PeakMind Code, Claude Code | 10 | 12 | 0.8318 | -0.8 (-4.5 to +2.9) |
-| PeakMind Code, DeepSeek Harness | 9 | 13 | 0.5235 | -1.6 (-5.3 to +2.1) |
+| PeakMind Code, Claude Code | 11 | 14 | 0.6900 | -1.0 (-4.3 to +2.3) |
+| PeakMind Code, DeepSeek Harness | 10 | 17 | 0.2478 | -2.3 (-5.7 to +1.1) |
 
 ### Tasks we had never run before
 
 | Program | Resolved | Share |
 |---|---:|---:|
-| PeakMind Code | 128 of 155 | 82.6 % |
-| Claude Code | 131 of 155 | 84.5 % |
-| DeepSeek Harness | 132 of 155 | 85.2 % |
+| PeakMind Code | 150 of 181 | 82.9 % |
+| Claude Code | 153 of 181 | 84.5 % |
+| DeepSeek Harness | 157 of 181 | 86.7 % |
 
 | Pair | only the first | only the second | chance of such a gap by luck | lead in points (95 % interval) |
 |---|---:|---:|---:|---:|
-| PeakMind Code, Claude Code | 5 | 8 | 0.5811 | -1.9 (-6.5 to +2.6) |
-| PeakMind Code, DeepSeek Harness | 3 | 7 | 0.3438 | -2.6 (-6.6 to +1.4) |
+| PeakMind Code, Claude Code | 6 | 9 | 0.6072 | -1.7 (-5.8 to +2.5) |
+| PeakMind Code, DeepSeek Harness | 3 | 10 | 0.0923 | -3.9 (-7.7 to -0.0) |
 
 ### Tasks whose known solution passes in our rooms
 
 | Program | Resolved | Share |
 |---|---:|---:|
-| PeakMind Code | 197 of 246 | 80.1 % |
-| Claude Code | 199 of 246 | 80.9 % |
-| DeepSeek Harness | 201 of 246 | 81.7 % |
+| PeakMind Code | 238 of 296 | 80.4 % |
+| Claude Code | 241 of 296 | 81.4 % |
+| DeepSeek Harness | 245 of 296 | 82.8 % |
 
 | Pair | only the first | only the second | chance of such a gap by luck | lead in points (95 % interval) |
 |---|---:|---:|---:|---:|
-| PeakMind Code, Claude Code | 10 | 12 | 0.8318 | -0.8 (-4.5 to +2.9) |
-| PeakMind Code, DeepSeek Harness | 9 | 13 | 0.5235 | -1.6 (-5.4 to +2.1) |
+| PeakMind Code, Claude Code | 11 | 14 | 0.6900 | -1.0 (-4.3 to +2.3) |
+| PeakMind Code, DeepSeek Harness | 10 | 17 | 0.2478 | -2.4 (-5.8 to +1.1) |
 
 ### Time and model cost per task
 
 | Program | mean | median | at the time limit | ended with an error | repeated | model calls | output tokens | model cost |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| PeakMind Code | 4.1 min | 3.3 min | 0 | 0 | 0 | 20 | 14,092 | 1.09 US cents |
-| Claude Code | 13.5 min | 3.4 min | 25 | 0 | 0 | 37 | 81,124 | 3.26 US cents |
-| DeepSeek Harness | 10.5 min | 3.5 min | 13 | 0 | 1 | 32 | 62,848 | 2.77 US cents |
+| PeakMind Code | 4.1 min | 3.2 min | 0 | 0 | 0 | 20 | 14,256 | 1.10 US cents |
+| Claude Code | 13.6 min | 3.5 min | 28 | 0 | 0 | 38 | 81,967 | 3.30 US cents |
+| DeepSeek Harness | 10.2 min | 3.7 min | 14 | 0 | 1 | 32 | 61,926 | 2.75 US cents |
 
 | PeakMind Code needs … of what the other needs (95 % interval) | time | model cost |
 |---|---:|---:|
-| compared with Claude Code | 31 % (27 to 35 %) | 33 % (29 to 38 %) |
-| compared with DeepSeek Harness | 40 % (34 to 46 %) | 39 % (34 to 45 %) |
+| compared with Claude Code | 30 % (27 to 34 %) | 33 % (29 to 38 %) |
+| compared with DeepSeek Harness | 41 % (36 to 46 %) | 40 % (35 to 45 %) |
