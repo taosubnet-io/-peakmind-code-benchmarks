@@ -77,6 +77,7 @@ git config uploadpack.allowAnySHA1InWant true
 git -c advice.detachedHead=false checkout -q -f {sha} -- .
 tar -C /testbed --exclude=./.git -cf - . | tar -C /work/repo -xf -
 cd /work/repo
+find . -mindepth 2 -name .git -prune -exec rm -rf {{}} +          # a submodule's link to a place that is not here: git would fail
 git init -q -b work .
 git config user.name dev
 git config user.email dev@localhost
