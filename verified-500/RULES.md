@@ -83,3 +83,11 @@ While the test runs we may publish interim results. They contain only tasks that
 - The tasks are public and old. The model may have seen some of them in its training. That holds for all three.
 - The signed records prove the grading. Time, tokens and which program wrote a patch are our own statements.
 - SWE-bench Verified consists of bug fixes in twelve Python projects. It says nothing about games, websites or other languages.
+
+## Correction, 26 December 2026, 12:05 UTC
+
+Everything above stands as it was before the test. One sentence in it is wrong: "Both npm packages are the newest regular release on 26 December 2026." That is right for Claude Code. For DSH it is not: `0.3.0-rc.5` had come out on 23 December, and we missed it. The test uses `0.3.0-rc.4` and stays with it to the end, because a change in the middle would mix two versions.
+
+We compared the published files of 273 parts of both versions. 266 are identical. The other seven are the control of a desktop on macOS and on Windows, the PowerShell tool, three parts of the browser interface, and one file in which only the version number changed. A run without a screen on Linux, as in this test, uses none of the changed code. So we expect no effect on the result. Anyone can repeat this comparison from the npm registry.
+
+The preview `0.4.0-alpha.2` of 26 December is a different matter: among other things it summarises long conversations later. It is not a regular release and is not part of this test.
