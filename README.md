@@ -23,6 +23,8 @@ V3 finished 39 attempts within three minutes. The median agent time was **1m 53s
 
 Next we let PeakMind Code, Claude Code and DeepSeek Harness solve **all 500 tasks of SWE-bench Verified**, with the same model, at the same time and under the same rules. The rules, the program and the task order are public before the first run: [verified-500](verified-500/README.md). The results will be published there, whatever they are.
 
+**Result, 26 December 2026:** PeakMind Code resolved 403 of 500 tasks, Claude Code 400, DeepSeek Harness 410. These differences are not proven, they can be luck. On average PeakMind Code took 4.2 minutes per task, Claude Code 14.0 and DeepSeek Harness 11.0; on a typical task all three are about equally fast (median 3.2, 3.6 and 3.7 minutes). The model cost 1.14, 3.33 and 2.96 US cents per task. [Tables, evidence and what the test cannot show](verified-500/README.md).
+
 ## What would the same token counts cost?
 
 | Model and gateway | USD for 50 tasks | Basis |
