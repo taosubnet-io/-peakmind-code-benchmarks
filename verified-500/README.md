@@ -4,6 +4,8 @@ PeakMind Code, Claude Code and DeepSeek Harness on all 500 tasks of SWE-bench Ve
 
 **State: announced, not yet run.** The rules, the program and the task order are public before the first run, so that nobody can say afterwards that we chose what suits us. The results will stand here, whatever they are.
 
+**The known solutions** of all 500 tasks were graded in the same way before the first run. In our rooms 493 of them pass. [gradable.json](gradable.json) names the other seven, `evidence-known.zip` holds the logs and Cathedral's signed records.
+
 - [RULES.md](RULES.md): what is compared, what counts, what we will say and what not
 - [protocol.json](protocol.json): versions, limits and hashes
 - [tasks.json](tasks.json): the 500 tasks in the order they are run

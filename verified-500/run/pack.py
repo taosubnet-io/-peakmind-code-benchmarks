@@ -29,9 +29,11 @@ def main():
     for name in ("README.md", "RULES.md", "check.py", "protocol.json"):
         shutil.copyfile(HERE.parent / name, target / name)
     shutil.copyfile(folder / "tasks.json", target / "tasks.json")
+    if (folder / "gradable.json").exists():                          # known before the first run
+        shutil.copyfile(folder / "gradable.json", target / "gradable.json")
     if (folder / "results.csv").exists():
         shutil.copytree(folder / "predictions", target / "predictions")
-        for name in ("results.csv", "usage.csv.gz", "tables.md", "gradable.json"):
+        for name in ("results.csv", "usage.csv.gz", "tables.md"):
             shutil.copyfile(folder / name, target / name)
         with (target / "repeats.csv").open("w", newline="") as f:
             w = csv.writer(f, lineterminator="\n")

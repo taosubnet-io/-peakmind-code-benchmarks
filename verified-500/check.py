@@ -53,15 +53,17 @@ def main():
     from score import NAMES, PROGRAMS, tables
     import grade
     tasks = {t["instance_id"]: t for t in json.loads((HERE / "tasks.json").read_text())}
-    with (HERE / "results.csv").open(newline="") as f:
-        result = list(csv.DictReader(f))
+    result, usage = [], []
+    if (HERE / "results.csv").exists():
+        result = list(csv.DictReader((HERE / "results.csv").read_text().splitlines()))
+        usage = csv.DictReader(gzip.decompress((HERE / "usage.csv.gz").read_bytes()).decode().splitlines())
+        need(tables(result) == (HERE / "tables.md").read_text(), "tables.md")
     done = {r["task"] for r in result}
     need({(r["program"], r["task"]) for r in result} == {(p, t) for p in PROGRAMS for t in done} and done <= set(tasks)
          and len(result) == len(PROGRAMS) * len(done), "one result per program and task")
     print(len(done), "of", len(tasks), "tasks" + ("" if len(done) == len(tasks) else ": NOT FINISHED YET"))
-    need(tables(result) == (HERE / "tables.md").read_text(), "tables.md")
     sums = {}
-    for c in csv.DictReader(gzip.decompress((HERE / "usage.csv.gz").read_bytes()).decode().splitlines()):
+    for c in usage:
         have = sums.setdefault((c["program"], c["task"]), [0, 0, 0, 0])
         for n, key in enumerate(("input", "cached", "output")):
             have[n] += int(c[key] or 0)
@@ -78,7 +80,7 @@ def main():
                 urllib.request.urlretrieve("https://cathedral.computer/" + name, f"{tmp}/{name}")
         known = json.loads((HERE / "gradable.json").read_text())
         need(all(r["gradable"] == str(known[r["task"]]) for r in result) and set(known) == set(tasks), "gradable.json")
-        for program in (*PROGRAMS, *(["known"] if a.swebench else [])):         # the known solutions stand in the dataset only
+        for program in (*(PROGRAMS if result else []), *(["known"] if a.swebench else [])):         # the known solutions stand in the dataset only
             patches = {}
             if program == "known":
                 rows = [dict(task=t, resolved=str(good), patch_sha256=sha(found[t]["patch"].encode()),
