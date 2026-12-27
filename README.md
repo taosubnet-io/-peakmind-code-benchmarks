@@ -1,60 +1,43 @@
-# PeakMind Code DSH V3
+# PeakMind Code on SWE-bench Verified
 
-**2m 46s per task on average · 28/50 patches resolved · $0.66 in total model charges**
+**All 500 tasks · 403 resolved · 4.2 minutes and 1.14 US cents of model cost per task on average**
 
-We ran PeakMind Code DSH V3 on the same 50 selected SWE-bench Verified issues as our earlier standalone DeepSeek CLI run. Both used **DeepSeek V4.1 Flash 1214 on High** via Engy. V3 used **84.4% fewer reported output tokens** and **81.5% less agent time**. The CLI solved one more task.
+On 26 December 2026, PeakMind Code, Claude Code and DeepSeek Harness each worked on all 500 tasks of [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified). All three used the same model, **DeepSeek V4.1 Flash 1214 on High**, at the same time and under the same rules. The [rules](verified-500/RULES.md), the program that ran the test and the task order were public before the first run.
 
-| All 50 attempts | PeakMind Code DSH V3 | DeepSeek CLI |
-|---|---:|---:|
-| Average agent time per task | **2m 46s** (165.5 s) | 14m 56s (896.0 s) |
-| Resolved patches | **28/50** | 29/50 |
-| Total model cost | $0.664807 reported | ~$2.7064 estimated |
-| Reported output tokens | 1,002,370 | 6,439,038 |
-| Reported tokens including cache reads | 54,063,674 | 160,461,359 |
-| Reached the 25-minute limit | 1 | 20 |
+| Program | Resolved | Mean time | Median time | Model cost per task |
+|---|---:|---:|---:|---:|
+| **PeakMind Code** | 403 of 500 (80.6 %) | **4.2 min** | 3.2 min | **1.14 US cents** |
+| Claude Code | 400 of 500 (80.0 %) | 14.0 min | 3.6 min | 3.33 US cents |
+| DeepSeek Harness | **410 of 500 (82.0 %)** | 11.0 min | 3.7 min | 2.96 US cents |
 
-V3 finished 39 attempts within three minutes. The median agent time was **1m 53s**. Including sandbox setup, the mean was **3m 05s**. The headline includes unsuccessful runs and timeouts and excludes setup and external grading. The two configurations solved 25 issues in common. V3 alone solved three, the CLI alone solved four, and neither solved 18.
+- **Resolved tasks: no proven difference.** DeepSeek Harness resolved seven tasks more than PeakMind Code, and Claude Code three fewer. Gaps of this size can be luck.
+- **PeakMind Code was faster and cheaper on average.** It needed 30 % of Claude Code's mean time and 38 % of DeepSeek Harness's, and 34 % and 38 % of their model cost.
+- **On a typical task all three are about equally fast**, as the median shows. The averages differ because of the long runs: 52 runs of Claude Code and 24 of DeepSeek Harness used the whole hour, none of PeakMind Code did.
+- **On the 315 tasks we had never run before**, PeakMind Code and Claude Code resolved 266 each, DeepSeek Harness 274.
 
-**One V3 solve came from a timed-out run.** The saved patch for `django__django-11138` passed the external checks, including one regression and 73 preservation tests. V3 produced 27 resolved patches in runs that reached the normal completion step. The full 1,500 seconds count toward the average.
+[Full result and single cases](verified-500/README.md) · [All tables](verified-500/tables.md) · [Every task](verified-500/results.csv) · [Rules](verified-500/RULES.md)
 
-[Results graphic](peakmind-v3-results.png) · [Interactive report for offline use](index.html) · [Per-task results](measurements.csv) · [API usage](usage.csv) · [Signed grading evidence](peakmind-v3-swe-verified-50.zip) · [Verification output](peakmind-v3-swe-verified-50-check.txt)
+<img src="peakmind-verified-500.png" width="560" alt="Bar charts of the table above: issues resolved, average time, typical time and model cost per task for PeakMind Code, Claude Code and DeepSeek Harness">
 
-## Announced: all 500 tasks
+## What this test cannot show
 
-Next we let PeakMind Code, Claude Code and DeepSeek Harness solve **all 500 tasks of SWE-bench Verified**, with the same model, at the same time and under the same rules. The rules, the program and the task order are public before the first run: [verified-500](verified-500/README.md). The results will be published there, whatever they are.
+- **It says nothing about Claude Code with Anthropic's own models**, for which it is made. Here it ran with DeepSeek.
+- It is our own test, by the makers of PeakMind Code, and not an entry on the official SWE-bench leaderboard.
+- Each program had one run per task. A second run would give slightly different numbers.
+- The tasks are public bug fixes in twelve Python projects. The model may have seen some of them in training.
+- Model cost is calculated from the tokens, at the same price for all three. The sandboxes are not included.
 
-**Result, 26 December 2026:** PeakMind Code resolved 403 of 500 tasks, Claude Code 400, DeepSeek Harness 410. These differences are not proven, they can be luck. On average PeakMind Code took 4.2 minutes per task, Claude Code 14.0 and DeepSeek Harness 11.0; on a typical task all three are about equally fast (median 3.2, 3.6 and 3.7 minutes). The model cost 1.14, 3.33 and 2.96 US cents per task. [Tables, evidence and what the test cannot show](verified-500/README.md).
+## Check it yourself
 
-## What would the same token counts cost?
-
-| Model and gateway | USD for 50 tasks | Basis |
-|---|---:|---|
-| DeepSeek V4.1 Flash 1214 · Engy | **$0.66** | Reported charges for 1,119 V3 calls |
-| GPT-6.2 Sol · SayGM | **~$7.85** | Estimate using V3 token counts |
-| Claude Opus 5.5 · SayGM | **~$20.64** | Estimate using V3 token counts |
-
-**GPT and Claude were not tested.** The [pricing calculations](estimates.csv) hold V3 usage fixed at 1,960,376 fresh input tokens, 51,100,928 cache-read tokens and 1,002,370 output tokens. They use stored SayGM gateway rates, including a 1.25× cache-write rate for fresh Opus input. Actual usage and prices may differ. All figures exclude sandbox and grading fees. The CLI estimate omits 11 of 2,683 requests that lacked final usage records.
-
-## Previous PeakMind run
-
-The [earlier DSH baseline](https://github.com/taosubnet-io/-peakmind-code-benchmarks/tree/af0ad5208ef87c23c39bfe6c6be7cdb58d9309e9) averaged **4m 43s** and resolved 28/50. V3 reduced mean time by **41.5%** relative to that baseline. It ran faster on 46 tasks, gained three solves and lost three. The new CSV files identify the current run as `peakmind_dsh_v3`, the CLI as `deepseek_cli` and the historical baseline as `peakmind_dsh`.
-
-We used these tasks during development and ran the configurations at different times. This self-run sample is too small to establish equal quality on new tasks. It is separate from the official leaderboard. See [method, selection and limitations](METHOD.md), [task list](tasks.json) and [historical export corrections](export_history.csv).
-
-## Verify the evidence
-
-Read [check.py](check.py) and [verify.py](verify.py) before running them in an isolated environment. The basic check needs only Python 3.10+ and runs offline. It checks hashes and arithmetic without executing any prediction.
+Every patch, every grading log and Cathedral's signed grading records are in [verified-500](verified-500). The check needs only Python 3 without extra packages, runs offline and does not execute any patch. Please read [check.py](verified-500/check.py) before you run it.
 
 ~~~sh
+cd verified-500
 python3 -I check.py
 ~~~
 
-For signature verification, install Cathedral’s `ctcli` independently. For rescoring, install SWE-bench 4.1.0 and obtain the pinned dataset following [METHOD.md](METHOD.md). The options can be combined.
+It checks the hashes, sums, tables and records. [The folder's README](verified-500/README.md#what-is-in-this-folder) shows how to verify the signatures and judge every log again. The signed records prove the grading. Time, tokens and which program wrote a patch are our own statements. PeakMind Code itself is not public.
 
-~~~sh
-python3 -I check.py --receipts --swebench ../verified.parquet
-~~~
+## Earlier test: 50 tasks
 
-The archive includes signed grading records for **50 V3 patches**, 41 CLI patches and 50 historical DSH patches. Nine CLI attempts had no patch and count as failures. There are also 13 original grading records from before the historical export correction. The signatures cover the grading inputs and outputs. Runtime, usage, model attribution, selection and pricing are self-reported.
-
-The [V3 archive checksum](peakmind-v3-swe-verified-50.sha256) is `11f3cb28a6825de265a2b413bc7b9c61c08af6dc0fa5ccced926baf6eff094c5`. Compare it with an independently shared copy when available. Upstream license files are in the archive.
+On 17 December 2026 we published a smaller test on 50 selected tasks. PeakMind Code DSH V3 resolved 28 of them, the DeepSeek CLI 29. We had used these tasks during development, so the 500 above say more. [Result and evidence of the 50 tasks](verified-50.md) · [Method](METHOD.md)
