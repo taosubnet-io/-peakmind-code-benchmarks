@@ -1,0 +1,17 @@
+{
+ "program": "peakmind",
+ "task": "ipython-session-bundle-replay",
+ "version": "2a3414483",
+ "began": 1798357517,
+ "seconds": 1088.4,
+ "end": "finished",
+ "calls": 36,
+ "calls_without_usage": 0,
+ "input": 1891077,
+ "cached": 1692416,
+ "output": 81428,
+ "usd": 0.041617,
+ "calls_by_its_own_count": 36,
+ "charged_with_room_usd": 0.060028,
+ "attempts": 2
+}

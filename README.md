@@ -22,9 +22,19 @@ On 26 December 2026, PeakMind Code, Claude Code and DeepSeek Harness each worked
 
 <img src="peakmind-verified-500.png" width="560" alt="Bar charts of the table above: issues resolved, average time, typical time and model cost per task for PeakMind Code, Claude Code and DeepSeek Harness">
 
-## Next test: DeepSWE
+## DeepSWE: all 113 tasks, against Claude Code
 
-PeakMind Code and Claude Code on all 113 tasks of [DeepSWE v1.1](https://github.com/datacurve-ai/deep-swe), larger changes to 92 projects in five languages. This time both keep the model's earlier thoughts. The [rules](deepswe-113/RULES.md) and the program are published before the first run, the result follows in [deepswe-113](deepswe-113/README.md), whatever it is.
+On 27 December 2026 PeakMind Code and Claude Code worked on all 113 tasks of [DeepSWE v1.1](https://github.com/datacurve-ai/deep-swe), larger changes to 92 projects in five languages, again both with DeepSeek V4.1 Flash 1214 on High. This time Claude Code kept the model's earlier thoughts. The [rules](deepswe-113/RULES.md) and the program were public before the first run.
+
+| Program | Solved | Mean time | Median time | Model cost per task |
+|---|---:|---:|---:|---:|
+| PeakMind Code | **88 of 113 (77.9 %)** | 24.7 min | 22.8 min | 7.4 US cents |
+| Claude Code | 85 of 113 (75.2 %) | **14.5 min** | **11.9 min** | **5.2 US cents** |
+
+- **Solved tasks: no proven difference.** A gap of this size can be luck.
+- **Claude Code was faster and cheaper.** PeakMind Code needed 171 % of its mean time and 142 % of its model cost. That is one more sign that PeakMind Code's lead in time and cost on the 500 tasks above had much to do with the dropped thoughts.
+
+[Full result, and what went differently than planned](deepswe-113/README.md) · [All tables](deepswe-113/tables.md) · [Every task](deepswe-113/results.csv)
 
 ## What this test cannot show
 

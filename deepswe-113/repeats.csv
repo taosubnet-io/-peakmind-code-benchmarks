@@ -1,0 +1,9 @@
+program,task,at,why
+peakmind,ipython-session-bundle-replay,1798357394,"RoomError: runner ended with 1: end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""/usr/lib/python3.12/json/decoder.py"", line 353, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ^^^^^^^^^^^^^^^^^^^^^^
+json.decoder.JSONDecodeError: Unterminated string starting at: line 1 co"
+peakmind,tomlkit-toml-table-converters,1798356889,"RoomError: done tomlkit-toml-table-converters-1 rc=0 3s
+no room: never made"

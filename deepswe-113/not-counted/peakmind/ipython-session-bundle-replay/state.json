@@ -1,0 +1,16 @@
+{
+ "state": "tested",
+ "patch_sha256": "303a62134d4db21d59caa51c8240798f27244656fe1e7abf97df3bfc44e32c91",
+ "eval_sha256": "65facad7dd359815b40cf18a7fb853d216fbceb309fa90b2141df004967d91ca",
+ "verdict_sha256": "36709889756233cd50ef69b349ffd3d1c38e586c1ed8a2f2a505086bb74f3505",
+ "test_log_sha256": "c7e4e37148650bff3082ea3561f9480b8e633c1911fc81486a4ac90028e60e59",
+ "attempt": 1,
+ "exit": "0",
+ "reward": 1,
+ "f2p_passed": 17,
+ "f2p_total": 17,
+ "p2p_passed": 29,
+ "p2p_total": 29,
+ "apply_failed": null,
+ "seconds": 29
+}

@@ -1,0 +1,1104 @@
+diff --git a/IPython/core/interactiveshell.py b/IPython/core/interactiveshell.py
+index 9f7c725..7f71f82 100644
+--- a/IPython/core/interactiveshell.py
++++ b/IPython/core/interactiveshell.py
+@@ -2413,6 +2413,48 @@ class InteractiveShell(SingletonConfigurable):
+             self.Completer.namespace = self.user_ns
+             self.Completer.global_namespace = self.user_global_ns
+ 
++    #-------------------------------------------------------------------------
++    # Session bundle recording
++    #-------------------------------------------------------------------------
++
++    def start_session_bundle(
++        self,
++        path: str | Path,
++        *,
++        overwrite: bool = False,
++        redact: Optional[ListType[str]] = None,
++    ) -> str:
++        """Start recording executed cells into a session bundle."""
++        from .sessionbundle import SessionBundleRecorder
++
++        recorder = getattr(self, "_session_bundle_recorder", None)
++        if recorder is not None and recorder.active:
++            raise RuntimeError(
++                "A session bundle recording is already active"
++            )
++        recorder = SessionBundleRecorder(
++            self, path, overwrite=overwrite, redact=redact
++        )
++        bundle_path = recorder.start()
++        self._session_bundle_recorder = recorder
++        return bundle_path
++
++    def stop_session_bundle(self) -> str:
++        """Stop recording and finalize the active session bundle."""
++        recorder = getattr(self, "_session_bundle_recorder", None)
++        if recorder is None or not recorder.active:
++            raise RuntimeError("No active session bundle recording")
++        bundle_path = recorder.stop()
++        self._session_bundle_recorder = None
++        return bundle_path
++
++    def session_bundle_status(self) -> dict[str, AnyType]:
++        """Return the state of session bundle recording."""
++        recorder = getattr(self, "_session_bundle_recorder", None)
++        if recorder is not None and recorder.active:
++            return {"recording": True, "path": str(recorder.path)}
++        return {"recording": False, "path": None}
++
+     #-------------------------------------------------------------------------
+     # Things related to magics
+     #-------------------------------------------------------------------------
+@@ -2431,7 +2473,7 @@ class InteractiveShell(SingletonConfigurable):
+             m.ConfigMagics, m.DisplayMagics, m.ExecutionMagics,
+             m.ExtensionMagics, m.HistoryMagics, m.LoggingMagics,
+             m.NamespaceMagics, m.OSMagics, m.PackagingMagics,
+-            m.PylabMagics, m.ScriptMagics,
++            m.PylabMagics, m.ScriptMagics, m.SessionBundleMagics,
+         )
+         self.register_magics(m.AsyncMagics)
+ 
+diff --git a/IPython/core/magics/__init__.py b/IPython/core/magics/__init__.py
+index a6c5f47..6e4b50f 100644
+--- a/IPython/core/magics/__init__.py
++++ b/IPython/core/magics/__init__.py
+@@ -27,6 +27,7 @@ from .osm import OSMagics
+ from .packaging import PackagingMagics
+ from .pylab import PylabMagics
+ from .script import ScriptMagics
++from .sessionbundle import SessionBundleMagics
+ 
+ #-----------------------------------------------------------------------------
+ # Magic implementation classes
+diff --git a/IPython/core/magics/sessionbundle.py b/IPython/core/magics/sessionbundle.py
+new file mode 100644
+index 0000000..3c7d455
+--- /dev/null
++++ b/IPython/core/magics/sessionbundle.py
+@@ -0,0 +1,85 @@
++"""Implementation of the ``%session_bundle`` line magic."""
++
++from __future__ import annotations
++
++import shlex
++
++from IPython.core.error import UsageError
++from IPython.core.magic import Magics, line_magic, magics_class
++
++
++@magics_class
++class SessionBundleMagics(Magics):
++    """Magics to record and inspect session bundles."""
++
++    @line_magic
++    def session_bundle(self, line=""):
++        """Record an IPython session to a bundle file or inspect it.
++
++        Usage::
++
++            %session_bundle start <path> [--overwrite] [--redact PATTERN]...
++            %session_bundle status
++            %session_bundle stop
++        """
++        try:
++            tokens = shlex.split(line)
++        except ValueError as exc:
++            raise UsageError(f"Could not parse arguments: {exc}") from exc
++
++        if not tokens:
++            raise UsageError(
++                "Usage: %session_bundle {start|status|stop} ..."
++            )
++
++        command = tokens[0]
++        if command == "status":
++            if len(tokens) != 1:
++                raise UsageError("Usage: %session_bundle status")
++            return self.shell.session_bundle_status()
++
++        if command == "stop":
++            if len(tokens) != 1:
++                raise UsageError("Usage: %session_bundle stop")
++            return self.shell.stop_session_bundle()
++
++        if command == "start":
++            path = None
++            overwrite = False
++            redactions = []
++            index = 1
++            while index < len(tokens):
++                token = tokens[index]
++                if token == "--overwrite":
++                    overwrite = True
++                elif token == "--redact":
++                    if index + 1 >= len(tokens):
++                        raise UsageError(
++                            "--redact requires a PATTERN argument"
++                        )
++                    redactions.append(tokens[index + 1])
++                    index += 1
++                elif token.startswith("--redact="):
++                    redactions.append(token.split("=", 1)[1])
++                elif token.startswith("--"):
++                    raise UsageError(f"Unknown option: {token}")
++                elif path is None:
++                    path = token
++                else:
++                    raise UsageError(f"Unexpected argument: {token}")
++                index += 1
++            if path is None:
++                raise UsageError(
++                    "Usage: %session_bundle start <path> "
++                    "[--overwrite] [--redact PATTERN]..."
++                )
++            return self.shell.start_session_bundle(
++                path,
++                overwrite=overwrite,
++                redact=redactions or None,
++            )
++
++        raise UsageError(
++            f"Unknown session_bundle command: {command!r}. "
++            "Expected start, status, or stop."
++        )
+diff --git a/IPython/core/sessionbundle.py b/IPython/core/sessionbundle.py
+new file mode 100644
+index 0000000..285f457
+--- /dev/null
++++ b/IPython/core/sessionbundle.py
+@@ -0,0 +1,702 @@
++"""Recording and replaying IPython session bundles.
++
++A session bundle is a ZIP archive with two members:
++
++``metadata.json``
++    Information about the bundle (format, version, creation time, versions
++    and the redaction patterns used while recording).
++``events.jsonl``
++    One JSON object per recorded cell, in execution order.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import platform
++import sys
++import tempfile
++import traceback
++import zipfile
++from contextlib import contextmanager
++from datetime import datetime, timezone
++from pathlib import Path
++from typing import Any, Iterable
++
++BUNDLE_FORMAT = "ipython-session-bundle"
++BUNDLE_FORMAT_VERSION = 1
++REDACTED = "<redacted>"
++
++
++class SessionBundleValidationError(Exception):
++    """Raised when a session bundle fails validation in strict mode."""
++
++    def __init__(self, bundle_path: Path | str, errors: Iterable[str]) -> None:
++        self.bundle_path = Path(bundle_path)
++        self.errors = list(errors)
++        message = f"Invalid session bundle {self.bundle_path}: " + "; ".join(
++            self.errors
++        )
++        super().__init__(message)
++
++
++def _iso_now() -> str:
++    return datetime.now(timezone.utc).isoformat()
++
++
++def _make_metadata(redactions: Iterable[str]) -> dict[str, Any]:
++    from IPython.core.release import version as ipython_version
++
++    return {
++        "format": BUNDLE_FORMAT,
++        "format_version": BUNDLE_FORMAT_VERSION,
++        "created_at": _iso_now(),
++        "ipython_version": ipython_version,
++        "python_version": platform.python_version(),
++        "platform": platform.platform(),
++        "redactions": list(redactions),
++    }
++
++
++def _redact_string(value: str, patterns: Iterable[str]) -> str:
++    for pattern in patterns:
++        if isinstance(pattern, str) and pattern:
++            value = value.replace(pattern, REDACTED)
++    return value
++
++
++def _redact_value(value: Any, patterns: Iterable[str]) -> Any:
++    if isinstance(value, str):
++        return _redact_string(value, patterns)
++    if isinstance(value, list):
++        return [_redact_value(item, patterns) for item in value]
++    if isinstance(value, tuple):
++        return tuple(_redact_value(item, patterns) for item in value)
++    if isinstance(value, dict):
++        return {
++            (
++                _redact_string(key, patterns)
++                if isinstance(key, str)
++                else key
++            ): _redact_value(item, patterns)
++            for key, item in value.items()
++        }
++    return value
++
++
++def save_session_bundle(
++    path: Path | str,
++    meta: dict[str, Any],
++    events: Iterable[dict[str, Any]],
++    *,
++    overwrite: bool = False,
++) -> Path:
++    """Write metadata and events to a session bundle at *path*."""
++    bundle_path = Path(path)
++    if bundle_path.exists() and not overwrite:
++        raise FileExistsError(f"Session bundle already exists: {bundle_path}")
++
++    bundle_path.parent.mkdir(parents=True, exist_ok=True)
++
++    metadata_bytes = (
++        json.dumps(meta, ensure_ascii=False, indent=2) + "\n"
++    ).encode("utf-8")
++    event_list = list(events)
++    lines = [
++        json.dumps(event, ensure_ascii=False, separators=(",", ":"))
++        for event in event_list
++    ]
++    events_text = "\n".join(lines)
++    if lines:
++        events_text += "\n"
++    events_bytes = events_text.encode("utf-8")
++
++    fd, tmp_name = tempfile.mkstemp(
++        prefix=bundle_path.name + ".",
++        suffix=".tmp",
++        dir=str(bundle_path.parent),
++    )
++    os.close(fd)
++    try:
++        with zipfile.ZipFile(
++            tmp_name, "w", compression=zipfile.ZIP_DEFLATED
++        ) as archive:
++            archive.writestr("metadata.json", metadata_bytes)
++            archive.writestr("events.jsonl", events_bytes)
++        os.replace(tmp_name, bundle_path)
++    except BaseException:
++        try:
++            os.unlink(tmp_name)
++        except OSError:
++            pass
++        raise
++    return bundle_path
++
++
++def load_session_bundle(
++    path: Path | str,
++) -> tuple[dict[str, Any], list[dict[str, Any]]]:
++    """Load a session bundle without executing any of its code."""
++    bundle_path = Path(path)
++    with zipfile.ZipFile(bundle_path, "r") as archive:
++        metadata = json.loads(
++            archive.read("metadata.json").decode("utf-8")
++        )
++        events_text = archive.read("events.jsonl").decode("utf-8")
++    events = [
++        json.loads(line)
++        for line in events_text.splitlines()
++        if line.strip()
++    ]
++    return metadata, events
++
++
++def _is_iso8601(value: Any) -> bool:
++    if not isinstance(value, str) or not value:
++        return False
++    try:
++        datetime.fromisoformat(value.replace("Z", "+00:00"))
++    except ValueError:
++        return False
++    return True
++
++
++def _validate_metadata(
++    metadata: Any, event_count: int | None, errors: list[str]
++) -> list[str]:
++    if not isinstance(metadata, dict):
++        errors.append("metadata.json must contain a JSON object")
++        return []
++    if metadata.get("format") != BUNDLE_FORMAT:
++        errors.append(
++            f"metadata.format must be {BUNDLE_FORMAT!r}, "
++            f"got {metadata.get('format')!r}"
++        )
++    version = metadata.get("format_version")
++    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
++        errors.append(
++            "metadata.format_version must be an integer >= 1"
++        )
++    if not _is_iso8601(metadata.get("created_at")):
++        errors.append("metadata.created_at must be an ISO-8601 timestamp")
++    for field in ("ipython_version", "python_version", "platform"):
++        if field not in metadata:
++            errors.append(f"metadata.{field} is required")
++        elif not isinstance(metadata[field], str):
++            errors.append(f"metadata.{field} must be a string")
++    redactions = metadata.get("redactions")
++    if not isinstance(redactions, list) or not all(
++        isinstance(item, str) for item in redactions
++    ):
++        errors.append("metadata.redactions must be a list of strings")
++        redactions = []
++    if "event_count" in metadata:
++        count = metadata["event_count"]
++        if isinstance(count, bool) or not isinstance(count, int):
++            errors.append("metadata.event_count must be an integer")
++        elif event_count is not None and count != event_count:
++            errors.append(
++                f"metadata.event_count is {count}, but events.jsonl "
++                f"contains {event_count} events"
++            )
++    return redactions
++
++
++def _validate_event(
++    event: Any, index: int, errors: list[str]
++) -> None:
++    prefix = f"events[{index}]"
++    if not isinstance(event, dict):
++        errors.append(f"{prefix} must be a JSON object")
++        return
++    if event.get("type") != "cell":
++        errors.append(f"{prefix}.type must be 'cell'")
++    seq = event.get("seq")
++    if isinstance(seq, bool) or not isinstance(seq, int):
++        errors.append(f"{prefix}.seq must be an integer")
++    elif seq != index + 1:
++        errors.append(
++            f"{prefix}.seq must be {index + 1}, got {seq}"
++        )
++    if not _is_iso8601(event.get("recorded_at")):
++        errors.append(
++            f"{prefix}.recorded_at must be an ISO-8601 timestamp"
++        )
++    if "execution_count" not in event:
++        errors.append(f"{prefix}.execution_count is required")
++    else:
++        execution_count = event["execution_count"]
++        if execution_count is not None and (
++            isinstance(execution_count, bool)
++            or not isinstance(execution_count, int)
++        ):
++            errors.append(
++                f"{prefix}.execution_count must be an integer or null"
++            )
++    if not isinstance(event.get("code"), str):
++        errors.append(f"{prefix}.code must be a string")
++    success = event.get("success")
++    if not isinstance(success, bool):
++        errors.append(f"{prefix}.success must be a boolean")
++    if not isinstance(event.get("stdout"), str):
++        errors.append(f"{prefix}.stdout must be a string")
++    if not isinstance(event.get("stderr"), str):
++        errors.append(f"{prefix}.stderr must be a string")
++    execute_result = event.get("execute_result")
++    if not isinstance(execute_result, dict):
++        errors.append(f"{prefix}.execute_result must be an object")
++    elif execute_result:
++        if "text/plain" not in execute_result:
++            errors.append(
++                f"{prefix}.execute_result must contain 'text/plain'"
++            )
++        elif not isinstance(execute_result["text/plain"], str):
++            errors.append(
++                f"{prefix}.execute_result['text/plain'] must be a string"
++            )
++    if success is False:
++        error = event.get("error")
++        if not isinstance(error, dict):
++            errors.append(
++                f"{prefix}.error must be present when success is false"
++            )
++        else:
++            if not isinstance(error.get("ename"), str):
++                errors.append(f"{prefix}.error.ename must be a string")
++            if not isinstance(error.get("evalue"), str):
++                errors.append(f"{prefix}.error.evalue must be a string")
++            tb = error.get("traceback")
++            if not isinstance(tb, list) or not tb:
++                errors.append(
++                    f"{prefix}.error.traceback must be a non-empty list"
++                )
++            elif not all(isinstance(line, str) for line in tb):
++                errors.append(
++                    f"{prefix}.error.traceback must contain only strings"
++                )
++
++
++def validate_session_bundle(
++    path: Path | str, *, strict: bool = True
++) -> list[str]:
++    """Validate a session bundle and return a list of human-readable errors."""
++    bundle_path = Path(path)
++    errors: list[str] = []
++
++    if not bundle_path.exists():
++        errors.append(f"Bundle does not exist: {bundle_path}")
++    else:
++        try:
++            with zipfile.ZipFile(bundle_path, "r") as archive:
++                names = set(archive.namelist())
++                metadata_raw = (
++                    archive.read("metadata.json")
++                    if "metadata.json" in names
++                    else None
++                )
++                events_raw = (
++                    archive.read("events.jsonl")
++                    if "events.jsonl" in names
++                    else None
++                )
++        except (zipfile.BadZipFile, OSError) as exc:
++            errors.append(f"Could not read bundle archive: {exc}")
++            metadata_raw = None
++            events_raw = None
++            names = set()
++
++        if "metadata.json" not in names:
++            errors.append("Bundle is missing metadata.json")
++        if "events.jsonl" not in names:
++            errors.append("Bundle is missing events.jsonl")
++
++        metadata: Any = None
++        if metadata_raw is not None:
++            try:
++                metadata = json.loads(metadata_raw.decode("utf-8"))
++            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
++                errors.append(f"metadata.json is not valid JSON: {exc}")
++
++        events: list[Any] = []
++        events_text = ""
++        if events_raw is not None:
++            try:
++                events_text = events_raw.decode("utf-8")
++                for line_number, line in enumerate(
++                    events_text.splitlines(), start=1
++                ):
++                    if not line.strip():
++                        errors.append(
++                            f"events.jsonl line {line_number} is empty"
++                        )
++                        continue
++                    try:
++                        events.append(json.loads(line))
++                    except json.JSONDecodeError as exc:
++                        errors.append(
++                            f"events.jsonl line {line_number} is not valid "
++                            f"JSON: {exc}"
++                        )
++            except UnicodeDecodeError as exc:
++                errors.append(f"events.jsonl is not valid UTF-8: {exc}")
++
++        redactions = _validate_metadata(
++            metadata,
++            len(events) if events_raw is not None else None,
++            errors,
++        )
++        for index, event in enumerate(events):
++            _validate_event(event, index, errors)
++        if events_raw is not None:
++            for pattern in redactions:
++                if pattern and pattern in events_text:
++                    errors.append(
++                        f"Unredacted pattern found in events.jsonl: "
++                        f"{pattern!r}"
++                    )
++
++    if strict and errors:
++        raise SessionBundleValidationError(bundle_path, errors)
++    return errors
++
++
++def replay_session_bundle(
++    shell: Any,
++    path: Path | str,
++    *,
++    stop_on_error: bool = True,
++    store_history: bool = True,
++) -> list[Any]:
++    """Re-execute the recorded cells of a bundle in *shell*."""
++    _metadata, events = load_session_bundle(path)
++    results = []
++    for event in events:
++        code = event.get("code", "")
++        if store_history:
++            before = shell.execution_count
++            result = shell.run_cell(code, store_history=True)
++            # Empty or whitespace-only cells return early without
++            # incrementing the counter; replay must still advance once per
++            # replayed cell.
++            if shell.execution_count <= before:
++                shell.execution_count = before + 1
++        else:
++            result = shell.run_cell(code, store_history=False)
++        results.append(result)
++        if stop_on_error and not result.success:
++            break
++    return results
++
++
++class SessionBundleRecorder:
++    """Records cells executed on a shell into a session bundle."""
++
++    def __init__(
++        self,
++        shell: Any,
++        path: Path | str,
++        *,
++        overwrite: bool = False,
++        redact: Iterable[str] | str | None = None,
++    ) -> None:
++        self.shell = shell
++        self.path = Path(path)
++        self.overwrite = overwrite
++        if redact is None:
++            self.redactions: list[str] = []
++        elif isinstance(redact, str):
++            self.redactions = [redact]
++        else:
++            self.redactions = [str(item) for item in redact]
++        self.events: list[dict[str, Any]] = []
++        self.meta = _make_metadata(self.redactions)
++        self.active = False
++        self._pending: dict[str, Any] | None = None
++        self._nested_depth = 0
++        self._registered = False
++
++    def start(self) -> str:
++        if self.path.exists() and not self.overwrite:
++            raise FileExistsError(
++                f"Session bundle already exists: {self.path}"
++            )
++        save_session_bundle(self.path, self.meta, [], overwrite=True)
++        self.active = True
++        self.shell.events.register(
++            "pre_run_cell", self._on_pre_run_cell
++        )
++        self.shell.events.register(
++            "post_run_cell", self._on_post_run_cell
++        )
++        self._registered = True
++        return str(self.path)
++
++    def stop(self) -> str:
++        if not self.active:
++            raise RuntimeError("No active session bundle recording")
++        self._discard_pending()
++        self._unregister()
++        self.active = False
++        meta = dict(self.meta)
++        meta["event_count"] = len(self.events)
++        save_session_bundle(
++            self.path, meta, self.events, overwrite=True
++        )
++        return str(self.path)
++
++    def _unregister(self) -> None:
++        if not self._registered:
++            return
++        for event_name, callback in (
++            ("pre_run_cell", self._on_pre_run_cell),
++            ("post_run_cell", self._on_post_run_cell),
++        ):
++            try:
++                self.shell.events.unregister(event_name, callback)
++            except ValueError:
++                pass
++        self._registered = False
++
++    def _discard_pending(self) -> None:
++        self._nested_depth = 0
++        if self._pending is None:
++            return
++        pending = self._pending
++        self._pending = None
++        self._restore_streams(pending)
++
++    @staticmethod
++    def _restore_streams(pending: dict[str, Any]) -> None:
++        stdout_stream = pending.get("stdout_stream")
++        if stdout_stream is not None:
++            try:
++                stdout_stream.write = pending["stdout_write"]
++            except Exception:
++                pass
++        stderr_stream = pending.get("stderr_stream")
++        if stderr_stream is not None:
++            try:
++                stderr_stream.write = pending["stderr_write"]
++            except Exception:
++                pass
++        displayhook = pending.get("displayhook")
++        if displayhook is not None:
++            if pending.get("had_instance_format"):
++                try:
++                    displayhook.compute_format_data = pending[
++                        "saved_format_method"
++                    ]
++                except Exception:
++                    pass
++            else:
++                try:
++                    del displayhook.compute_format_data
++                except AttributeError:
++                    pass
++
++    def _on_pre_run_cell(self, info: Any) -> None:
++        if not self.active:
++            return
++        if self._pending is not None:
++            # A cell executed via shell.run_cell() inside another recorded
++            # cell: keep capturing into the outer cell.
++            self._nested_depth += 1
++            return
++        self._nested_depth = 0
++        shell = self.shell
++        out_chunks: list[str] = []
++        err_chunks: list[str] = []
++
++        stdout_stream = sys.stdout
++        stderr_stream = sys.stderr
++        saved_stdout_write = stdout_stream.write
++        saved_stderr_write = stderr_stream.write
++
++        def ignored_output() -> bool:
++            if getattr(
++                getattr(shell, "display_pub", None),
++                "is_publishing",
++                False,
++            ):
++                return True
++            if getattr(
++                getattr(shell, "displayhook", None),
++                "is_active",
++                False,
++            ):
++                return True
++            if getattr(shell, "showing_traceback", False):
++                return True
++            return False
++
++        def stdout_write(data: Any, *args: Any, **kwargs: Any) -> Any:
++            result = saved_stdout_write(data, *args, **kwargs)
++            if not ignored_output():
++                out_chunks.append(str(data))
++            return result
++
++        def stderr_write(data: Any, *args: Any, **kwargs: Any) -> Any:
++            result = saved_stderr_write(data, *args, **kwargs)
++            if not ignored_output():
++                err_chunks.append(str(data))
++            return result
++
++        try:
++            stdout_stream.write = stdout_write
++            stderr_stream.write = stderr_write
++        except Exception:
++            try:
++                stdout_stream.write = saved_stdout_write
++            except Exception:
++                pass
++            try:
++                stderr_stream.write = saved_stderr_write
++            except Exception:
++                pass
++            return
++
++        pending: dict[str, Any] = {
++            "info": info,
++            "stdout_chunks": out_chunks,
++            "stderr_chunks": err_chunks,
++            "stdout_stream": stdout_stream,
++            "stderr_stream": stderr_stream,
++            "stdout_write": saved_stdout_write,
++            "stderr_write": saved_stderr_write,
++            "displayhook": None,
++            "display_result": None,
++        }
++        self._pending = pending
++
++        displayhook = getattr(shell, "displayhook", None)
++        if displayhook is not None and hasattr(
++            displayhook, "compute_format_data"
++        ):
++            try:
++                saved_format_method = displayhook.compute_format_data
++                had_instance_format = (
++                    "compute_format_data"
++                    in getattr(displayhook, "__dict__", {})
++                )
++
++                def compute_format_data(result: Any) -> Any:
++                    format_dict, md_dict = saved_format_method(result)
++                    if (
++                        self._nested_depth == 0
++                        and isinstance(format_dict, dict)
++                    ):
++                        text = format_dict.get("text/plain")
++                        if isinstance(text, str):
++                            pending["display_result"] = {
++                                "text/plain": text
++                            }
++                    return format_dict, md_dict
++
++                displayhook.compute_format_data = compute_format_data
++                pending["displayhook"] = displayhook
++                pending["saved_format_method"] = saved_format_method
++                pending["had_instance_format"] = had_instance_format
++            except Exception:
++                pass
++
++    def _extract_execute_result(self, value: Any) -> dict[str, Any]:
++        if value is None:
++            return {}
++        try:
++            format_dict, _ = self.shell.display_formatter.format(value)
++            text = format_dict.get("text/plain")
++        except Exception:
++            text = None
++        if text is None:
++            try:
++                text = repr(value)
++            except Exception:
++                text = object.__repr__(value)
++        if not isinstance(text, str):
++            text = str(text)
++        return {"text/plain": text}
++
++    def _on_post_run_cell(self, result: Any) -> None:
++        pending = self._pending
++        if pending is None:
++            return
++        if self._nested_depth > 0:
++            self._nested_depth -= 1
++            return
++        self._pending = None
++        self._restore_streams(pending)
++        if not self.active or result is None:
++            return
++
++        info = pending.get("info")
++        code = getattr(info, "raw_cell", "") or ""
++        success = bool(getattr(result, "success", True))
++        execute_result = pending.get("display_result")
++        if execute_result is None:
++            execute_result = self._extract_execute_result(
++                getattr(result, "result", None)
++            )
++        event: dict[str, Any] = {
++            "type": "cell",
++            "seq": len(self.events) + 1,
++            "recorded_at": _iso_now(),
++            "execution_count": getattr(result, "execution_count", None),
++            "code": code,
++            "success": success,
++            "stdout": "".join(pending["stdout_chunks"]),
++            "stderr": "".join(pending["stderr_chunks"]),
++            "execute_result": execute_result,
++        }
++        if not success:
++            exc = getattr(result, "error_in_exec", None)
++            if exc is None:
++                exc = getattr(result, "error_before_exec", None)
++            if exc is None:
++                error = {
++                    "ename": "Error",
++                    "evalue": "Unknown error",
++                    "traceback": ["Error: Unknown error"],
++                }
++            else:
++                ename = type(exc).__name__
++                evalue = str(exc)
++                try:
++                    tb_lines = traceback.format_exception(
++                        type(exc), exc, exc.__traceback__
++                    )
++                    if isinstance(tb_lines, str):
++                        tb_lines = [tb_lines]
++                    tb_lines = [str(line) for line in tb_lines]
++                except Exception:
++                    tb_lines = []
++                if not tb_lines:
++                    tb_lines = [f"{ename}: {evalue}"]
++                error = {
++                    "ename": ename,
++                    "evalue": evalue,
++                    "traceback": tb_lines,
++                }
++            event["error"] = error
++
++        if self.redactions:
++            event = _redact_value(event, self.redactions)
++        self.events.append(event)
++
++
++@contextmanager
++def session_bundle_recorder(
++    shell: Any,
++    path: Path | str,
++    *,
++    overwrite: bool = False,
++    redact: Iterable[str] | str | None = None,
++):
++    """Context manager that records a shell session into a bundle."""
++    bundle_path = shell.start_session_bundle(
++        path, overwrite=overwrite, redact=redact
++    )
++    try:
++        yield bundle_path
++    finally:
++        if shell.session_bundle_status().get("recording"):
++            shell.stop_session_bundle()
+diff --git a/tests/test_sessionbundle.py b/tests/test_sessionbundle.py
+new file mode 100644
+index 0000000..055601d
+--- /dev/null
++++ b/tests/test_sessionbundle.py
+@@ -0,0 +1,225 @@
++import zipfile
++
++import pytest
++
++from IPython.core.interactiveshell import InteractiveShell
++from IPython.core.sessionbundle import (
++    SessionBundleValidationError,
++    load_session_bundle,
++    replay_session_bundle,
++    save_session_bundle,
++    session_bundle_recorder,
++    validate_session_bundle,
++)
++
++
++@pytest.fixture
++def shell():
++    shell = InteractiveShell.instance()
++    if shell.session_bundle_status()["recording"]:
++        shell.stop_session_bundle()
++    yield shell
++    if shell.session_bundle_status()["recording"]:
++        shell.stop_session_bundle()
++
++
++def test_record_load_validate_and_redact(shell, tmp_path):
++    bundle = tmp_path / "session.ipybundle"
++    started = shell.start_session_bundle(
++        bundle, redact=["TOP_SECRET", "another"]
++    )
++    assert started == str(bundle)
++    assert shell.session_bundle_status() == {
++        "recording": True,
++        "path": str(bundle),
++    }
++
++    shell.run_cell("print('value TOP_SECRET and another')\n42")
++    failed = shell.run_cell(
++        "import sys\nprint('err another', file=sys.stderr)\n"
++        "raise ValueError('bad TOP_SECRET')"
++    )
++    assert not failed.success
++
++    stopped = shell.stop_session_bundle()
++    assert stopped == str(bundle)
++    assert shell.session_bundle_status() == {
++        "recording": False,
++        "path": None,
++    }
++
++    metadata, events = load_session_bundle(bundle)
++    assert metadata["format"] == "ipython-session-bundle"
++    assert metadata["format_version"] >= 1
++    assert metadata["redactions"] == ["TOP_SECRET", "another"]
++    assert metadata["event_count"] == 2
++    assert validate_session_bundle(bundle) == []
++
++    assert [event["seq"] for event in events] == [1, 2]
++    first, second = events
++    assert first["success"] is True
++    assert first["stdout"] == "value <redacted> and <redacted>\n"
++    assert first["execute_result"] == {"text/plain": "42"}
++    assert second["success"] is False
++    assert second["stderr"] == "err <redacted>\n"
++    assert second["execute_result"] == {}
++    assert second["error"]["ename"] == "ValueError"
++    assert second["error"]["evalue"] == "bad <redacted>"
++    assert second["error"]["traceback"]
++
++    with zipfile.ZipFile(bundle) as archive:
++        raw_events = archive.read("events.jsonl").decode("utf-8")
++    assert "TOP_SECRET" not in raw_events
++    assert "another" not in raw_events
++
++
++def test_start_conflicts_and_overwrite(shell, tmp_path):
++    bundle = tmp_path / "session.ipybundle"
++    shell.start_session_bundle(bundle)
++    with pytest.raises(RuntimeError):
++        shell.start_session_bundle(tmp_path / "other.ipybundle")
++    shell.stop_session_bundle()
++
++    with pytest.raises(FileExistsError):
++        shell.start_session_bundle(bundle)
++
++    shell.start_session_bundle(bundle, overwrite=True)
++    shell.run_cell("print('fresh')")
++    shell.stop_session_bundle()
++    _metadata, events = load_session_bundle(bundle)
++    assert len(events) == 1
++    assert events[0]["stdout"] == "fresh\n"
++
++
++def test_save_and_validation(shell, tmp_path):
++    bundle = tmp_path / "manual.ipybundle"
++    meta = {
++        "format": "ipython-session-bundle",
++        "format_version": 1,
++        "created_at": "2024-01-01T00:00:00+00:00",
++        "ipython_version": "9.0.0",
++        "python_version": "3.12.0",
++        "platform": "test",
++        "redactions": [],
++    }
++    events = [
++        {
++            "type": "cell",
++            "seq": 1,
++            "recorded_at": "2024-01-01T00:00:01+00:00",
++            "execution_count": None,
++            "code": "1 + 1",
++            "success": True,
++            "stdout": "",
++            "stderr": "",
++            "execute_result": {"text/plain": "2"},
++        }
++    ]
++    saved = save_session_bundle(bundle, meta, events)
++    assert saved == bundle
++    assert validate_session_bundle(bundle, strict=False) == []
++    with pytest.raises(FileExistsError):
++        save_session_bundle(bundle, meta, events)
++
++    bad = tmp_path / "bad.ipybundle"
++    save_session_bundle(
++        bad,
++        dict(meta, format="something-else", event_count=5),
++        [dict(events[0], seq=2, success=False)],
++    )
++    errors = validate_session_bundle(bad, strict=False)
++    assert errors
++    with pytest.raises(SessionBundleValidationError) as excinfo:
++        validate_session_bundle(bad)
++    assert excinfo.value.bundle_path == bad
++    assert excinfo.value.errors == errors
++
++
++def test_replay_execution_count(shell, tmp_path):
++    bundle = tmp_path / "replay.ipybundle"
++    with session_bundle_recorder(shell, bundle) as returned:
++        assert returned == str(bundle)
++        shell.run_cell("x = 1\nprint('one')")
++        shell.run_cell("print('two')")
++
++    shell.execution_count = 10
++    replay_session_bundle(shell, bundle, store_history=True)
++    assert shell.execution_count == 12
++
++    shell.execution_count = 10
++    replay_session_bundle(shell, bundle, store_history=False)
++    assert shell.execution_count == 10
++
++
++def test_magic_controls(shell, tmp_path):
++    bundle = tmp_path / "magic.ipybundle"
++    assert shell.run_line_magic("session_bundle", "status") == {
++        "recording": False,
++        "path": None,
++    }
++    assert shell.run_line_magic(
++        "session_bundle", f"start {bundle} --redact TOKEN"
++    ) == str(bundle)
++    shell.run_cell("print('TOKEN')")
++    assert shell.run_line_magic("session_bundle", "status")["recording"]
++    assert shell.run_line_magic("session_bundle", "stop") == str(bundle)
++
++    metadata, events = load_session_bundle(bundle)
++    assert metadata["redactions"] == ["TOKEN"]
++    assert events[0]["stdout"] == "<redacted>\n"
++    assert validate_session_bundle(bundle) == []
++
++
++def test_replay_empty_cells_advance_execution_count(shell, tmp_path):
++    bundle = tmp_path / "empty.ipybundle"
++    meta = {
++        "format": "ipython-session-bundle",
++        "format_version": 1,
++        "created_at": "2024-01-01T00:00:00+00:00",
++        "ipython_version": "9.0.0",
++        "python_version": "3.12.0",
++        "platform": "test",
++        "redactions": [],
++    }
++
++    def cell(seq, code):
++        return {
++            "type": "cell",
++            "seq": seq,
++            "recorded_at": "2024-01-01T00:00:01+00:00",
++            "execution_count": 1,
++            "code": code,
++            "success": True,
++            "stdout": "",
++            "stderr": "",
++            "execute_result": {},
++        }
++
++    save_session_bundle(
++        bundle, meta, [cell(1, ""), cell(2, "   \n"), cell(3, "1 + 1")]
++    )
++    shell.execution_count = 100
++    replay_session_bundle(shell, bundle, store_history=True)
++    assert shell.execution_count == 103
++
++    shell.execution_count = 100
++    replay_session_bundle(shell, bundle, store_history=False)
++    assert shell.execution_count == 100
++
++
++def test_nested_run_cell_keeps_outer_capture(shell, tmp_path):
++    bundle = tmp_path / "nested.ipybundle"
++    shell.start_session_bundle(bundle)
++    shell.run_cell(
++        "print('before')\n"
++        "get_ipython().run_cell(\"print('inner')\")\n"
++        "print('after')\n"
++        "123",
++        store_history=True,
++    )
++    shell.stop_session_bundle()
++
++    _metadata, events = load_session_bundle(bundle)
++    assert len(events) == 1
++    assert events[0]["stdout"] == "before\ninner\nafter\n"
++    assert events[0]["execute_result"] == {"text/plain": "123"}
