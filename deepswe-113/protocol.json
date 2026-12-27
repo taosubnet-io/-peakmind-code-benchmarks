@@ -1,0 +1,70 @@
+{
+ "written": "2026-12-27, before the first run",
+ "benchmark": {
+  "name": "DeepSWE v1.1",
+  "source": "https://github.com/datacurve-ai/deep-swe",
+  "commit": "0b9fabbb63b9104d678fe965e1632f2dd9eaa2ea",
+  "tasks": 113,
+  "order": "random.Random(20261227).sample(sorted names, 113), tasks.json"
+ },
+ "model": {
+  "name": "deepseek-v4.1-flash-1214",
+  "thinking": "high",
+  "service": "Engy, https://api.engy.ai/v1/chat/completions, for both programs",
+  "usd_per_million": {
+   "input": 0.06,
+   "cached_input": 0.006,
+   "output": 0.24
+  }
+ },
+ "programs": {
+  "peakmind": {
+   "name": "PeakMind Code",
+   "commit": "2a3414483",
+   "code": "private",
+   "sha256_of_git_archive": "1da2e096ee272253ad9f40d48ac2affef20fff05d45b842adc10b25e14127e2e",
+   "how": "git archive --format=tar 2a3414483 bot | sha256sum",
+   "off": [
+    "Claude Sonnet as second model",
+    "web search",
+    "internet"
+   ]
+  },
+  "claude": {
+   "name": "Claude Code",
+   "package": "@anthropic-ai/claude-code@2.1.358",
+   "off": [
+    "WebSearch",
+    "WebFetch",
+    "internet"
+   ],
+   "requests": "translated from Anthropic's Messages format to the chat format, thoughts included: run/kept_thoughts.py"
+  }
+ },
+ "room": {
+  "provider": "Cathedral, https://cathedral.computer",
+  "template": "sealed-8x16",
+  "cpus": 8,
+  "memory_gib": 16,
+  "image": "the task's own image (docker_image in its task.toml)"
+ },
+ "limits": {
+  "seconds_per_task": 10800,
+  "seconds_for_the_tests": 1800,
+  "runs_per_task": 1,
+  "repeats_for_broken_rooms_or_service": 3,
+  "tasks_at_once": 18,
+  "history_commits": 10,
+  "gradings_per_patch": 1,
+  "gradings_until_one_passes": {
+   "dynamodb-toolbox-lazy-recursive-schemas": 3
+  }
+ },
+ "decision": {
+  "main": "solved out of 113: reward 1 from DeepSWE's own grader",
+  "test": "exact two-sided McNemar",
+  "better_below": 0.05,
+  "and_ahead_on": "the 103 tasks not tried before",
+  "faster_or_cheaper": "95 % interval of the ratio of means below 1"
+ }
+}

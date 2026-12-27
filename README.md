@@ -22,6 +22,10 @@ On 26 December 2026, PeakMind Code, Claude Code and DeepSeek Harness each worked
 
 <img src="peakmind-verified-500.png" width="560" alt="Bar charts of the table above: issues resolved, average time, typical time and model cost per task for PeakMind Code, Claude Code and DeepSeek Harness">
 
+## Next test: DeepSWE
+
+PeakMind Code and Claude Code on all 113 tasks of [DeepSWE v1.1](https://github.com/datacurve-ai/deep-swe), larger changes to 92 projects in five languages. This time both keep the model's earlier thoughts. The [rules](deepswe-113/RULES.md) and the program are published before the first run, the result follows in [deepswe-113](deepswe-113/README.md), whatever it is.
+
 ## What this test cannot show
 
 - **It does not show how fast and cheap Claude Code and DeepSeek Harness are when the model's thoughts are kept** (see the correction above).
