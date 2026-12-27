@@ -10,8 +10,11 @@ On 26 December 2026, PeakMind Code, Claude Code and DeepSeek Harness each worked
 | Claude Code | 400 of 500 (80.0 %) | 14.0 min | 3.6 min | 3.33 US cents |
 | DeepSeek Harness | **410 of 500 (82.0 %)** | 11.0 min | 3.7 min | 2.96 US cents |
 
+> [!IMPORTANT]
+> **Correction, 27 December 2026: Claude Code and DeepSeek Harness were at a disadvantage here.** Both used Engy's address for Anthropic's format. We found out after the test that it drops the model's earlier thoughts, although both programs send them. PeakMind Code used another address, which keeps them. So the other two had to think from scratch in every step. With the thoughts they would probably be faster and cheaper than shown here, and may resolve more tasks. [What we found and what it means](verified-500/README.md#correction-27-december-2026)
+
 - **Resolved tasks: no proven difference.** DeepSeek Harness resolved seven tasks more than PeakMind Code, and Claude Code three fewer. Gaps of this size can be luck.
-- **PeakMind Code was faster and cheaper on average.** It needed 30 % of Claude Code's mean time and 38 % of DeepSeek Harness's, and 34 % and 38 % of their model cost.
+- **PeakMind Code was faster and cheaper on average in this setup** (see the correction above). It needed 30 % of Claude Code's mean time and 38 % of DeepSeek Harness's, and 34 % and 38 % of their model cost.
 - **On a typical task all three are about equally fast**, as the median shows. The averages differ because of the long runs: 52 runs of Claude Code and 24 of DeepSeek Harness used the whole hour, none of PeakMind Code did.
 - **On the 315 tasks we had never run before**, PeakMind Code and Claude Code resolved 266 each, DeepSeek Harness 274.
 
@@ -21,6 +24,7 @@ On 26 December 2026, PeakMind Code, Claude Code and DeepSeek Harness each worked
 
 ## What this test cannot show
 
+- **It does not show how fast and cheap Claude Code and DeepSeek Harness are when the model's thoughts are kept** (see the correction above).
 - **It says nothing about Claude Code with Anthropic's own models**, for which it is made. Here it ran with DeepSeek.
 - It is our own test, by the makers of PeakMind Code, and not an entry on the official SWE-bench leaderboard.
 - Each program had one run per task. A second run would give slightly different numbers.

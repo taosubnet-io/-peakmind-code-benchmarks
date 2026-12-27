@@ -12,6 +12,8 @@ PeakMind Code, Claude Code and DeepSeek Harness on all 500 tasks of SWE-bench Ve
 | Claude Code | 400 of 500 (80.0 %) | 14.0 min | 3.6 min | 3.33 US cents |
 | DeepSeek Harness | 410 of 500 (82.0 %) | 11.0 min | 3.7 min | 2.96 US cents |
 
+**Please read these numbers with the [correction](#correction-27-december-2026) below:** Claude Code and DeepSeek Harness worked without the model's earlier thoughts, PeakMind Code with them.
+
 By the [rules](RULES.md) set before the start:
 
 - **Resolved tasks: no proven difference**, neither to Claude Code (chance of such a gap by luck 77 %) nor to DeepSeek Harness (38 %). PeakMind Code did not win this comparison: DeepSeek Harness resolved seven tasks more. PeakMind Code is at most 5 points behind either of them (95 % intervals of its lead: -2.0 to +3.2 and -4.1 to +1.3).
@@ -23,6 +25,26 @@ Two things belong next to these sentences:
 - **On the 315 tasks we had never run before**, PeakMind Code and Claude Code resolved 266 each, DeepSeek Harness 274. The gap to DeepSeek Harness is not proven there either (chance 18 %), but its interval reaches to 5.8 points behind.
 
 All tables: [tables.md](tables.md). Every single task: [results.csv](results.csv).
+
+## Correction, 27 December 2026
+
+**Claude Code and DeepSeek Harness were at a disadvantage in this test. We noticed it only after the end.**
+
+DeepSeek [says](https://api-docs.deepseek.com/guides/thinking_mode/) that once the model uses tools, its earlier thoughts have to be sent back with every later request. All three programs do that. But Engy has two addresses. Claude Code and DeepSeek Harness used `/v1/messages`, the one for Anthropic's format. It drops these thoughts without a word. PeakMind Code used `/v1/chat/completions`, which keeps them. So the other two had to begin to think from scratch in every step.
+
+What shows it:
+
+- **The published data.** Where the thoughts are kept, the input of a step grows by at least the whole answer before it. [usage.csv.gz](usage.csv.gz) lists the tokens of every model call. The input grew by less than that in 0 of 9,897 steps of PeakMind Code, in 9,868 of 18,300 of Claude Code (54 %) and in 7,580 of 15,654 of DeepSeek Harness (48 %). Not counted are small side requests (no thinking level, under 3,000 tokens) and steps where the input shrank, because a new or shortened conversation began.
+- **A direct check.** We sent one real request of DeepSeek Harness twice: once with the six blocks of thoughts it contains (26,058 characters) and once without them. Engy counted 36,109 input tokens both times.
+- **A new run.** Claude Code worked again on ten tasks of another benchmark, DeepSWE, this time through the address that keeps the thoughts. It solved 8 of them instead of 5, in 15.0 instead of 82.9 minutes and for 4.4 instead of 30.4 US cents on average. PeakMind Code had solved 8 of the same ten, in 20.2 minutes for 6.3 US cents. Ten tasks are few, but the direction is clear.
+
+What it means:
+
+- The numbers above are what we measured. None of them was changed.
+- **"Faster and cheaper" holds for this setup, not for the programs.** With the thoughts, Claude Code and DeepSeek Harness would probably be faster and cheaper than shown here, and may resolve more tasks. How much that would be on these 500 tasks we do not know.
+- PeakMind Code's own numbers are not affected.
+
+Our next comparison, on all 113 tasks of DeepSWE, lets Claude Code keep the model's thoughts.
 
 ## What is in this folder
 
